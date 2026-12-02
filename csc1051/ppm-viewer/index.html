@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>PPM Viewer</title>
+<style>
+:root { --bg:#fff; --fg:#1a1a1a; --muted:#555; --rule:#d0d0d0; --err:#b00020; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#16181c; --fg:#e8e8e8; --muted:#a8a8a8; --rule:#3a3d44; --err:#ff6b81; }
+}
+* { box-sizing: border-box; }
+body { margin:0; padding:24px; background:var(--bg); color:var(--fg);
+  font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+main { max-width:900px; margin:0 auto; }
+h1 { font-size:1.4rem; margin:0 0 4px; }
+p.sub { color:var(--muted); margin:0 0 16px; }
+#drop { border:2px dashed var(--rule); border-radius:8px; padding:28px; text-align:center;
+  cursor:pointer; }
+#drop.over { border-color:var(--fg); }
+#msg { margin:12px 0; min-height:1.4em; }
+#msg.err { color:var(--err); }
+#controls { display:none; margin:8px 0; color:var(--muted); }
+canvas { display:block; border:1px solid var(--rule); image-rendering:pixelated; max-width:100%; }
+</style>
+</head>
+<body>
+<main>
+<h1>PPM Viewer</h1>
+<p class="sub">Drop a <code>.ppm</code> file here. It is read in your browser and never uploaded.</p>
+<label id="drop">
+  Drag a file here, or click to choose one
+  <input id="file" type="file" accept=".ppm,.pnm" hidden>
+</label>
+<div id="msg"></div>
+<div id="controls">
+  Zoom: <input id="zoom" type="range" min="1" max="8" value="1">
+  <span id="zlabel">1x</span>
+</div>
+<canvas id="cv" width="1" height="1" hidden></canvas>
+</main>
+<script>
+// Parse a P3 (text) or P6 (binary) PPM. Returns {width, height, data (RGBA)}.
+// Throws an Error with a plain-English message if the file is malformed.
+function parsePPM(bytes) {
+  let pos = 0;
+  function token() {                       // next whitespace-separated token, skipping # comments
+    for (;;) {
+      while (pos < bytes.length && /\s/.test(String.fromCharCode(bytes[pos]))) pos++;
+      if (bytes[pos] === 35) { while (pos < bytes.length && bytes[pos] !== 10) pos++; }
+      else break;
+    }
+    let start = pos;
+    while (pos < bytes.length && !/\s/.test(String.fromCharCode(bytes[pos]))) pos++;
+    return String.fromCharCode(...bytes.subarray(start, pos));
+  }
+  const magic = token();
+  if (magic !== "P3" && magic !== "P6")
+    throw new Error("The first line should be P3, but this file starts with '" + magic.slice(0, 10) + "'.");
+  const dims = [token(), token(), token()].map(Number);
+  const [w, h, maxv] = dims;
+  if (!dims.every(Number.isInteger) || w <= 0 || h <= 0)
+    throw new Error("The header should be: P3, then the width and height, then 255.");
+  if (maxv !== 255) throw new Error("The max color value should be 255, but it is " + maxv + ".");
+  const n = w * h * 3, vals = new Uint8ClampedArray(n);
+  if (magic === "P6") {
+    pos++;                                  // single whitespace byte after header
+    if (bytes.length - pos < n) throw new Error("Not enough pixel data.");
+    vals.set(bytes.subarray(pos, pos + n));
+  } else {
+    for (let i = 0; i < n; i++) {
+      const t = token();
+      if (t === "") throw new Error("Expected " + n + " numbers (" + w + " x " + h + " pixels x 3) but the file ends after " + i + ".");
+      const v = Number(t);
+      if (!Number.isInteger(v) || v < 0 || v > 255)
+        throw new Error("Number " + (i + 1) + " is '" + t + "', but every color value must be a whole number from 0 to 255.");
+      vals[i] = v;
+    }
+    if (token() !== "") throw new Error("The file has more than the " + n + " numbers expected for " + w + " x " + h + " pixels.");
+  }
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0, j = 0; i < n; i += 3, j += 4) {
+    rgba[j] = vals[i]; rgba[j + 1] = vals[i + 1]; rgba[j + 2] = vals[i + 2]; rgba[j + 3] = 255;
+  }
+  return { width: w, height: h, data: rgba };
+}
+
+if (typeof document !== "undefined") {
+  const $ = id => document.getElementById(id);
+  const cv = $("cv"), msg = $("msg");
+  function show(file) {
+    file.arrayBuffer().then(buf => {
+      try {
+        const img = parsePPM(new Uint8Array(buf));
+        cv.width = img.width; cv.height = img.height;
+        cv.getContext("2d").putImageData(new ImageData(img.data, img.width, img.height), 0, 0);
+        cv.hidden = false; $("controls").style.display = "block";
+        msg.className = ""; msg.textContent = file.name + ": " + img.width + " x " + img.height;
+        setZoom();
+      } catch (e) {
+        cv.hidden = true; $("controls").style.display = "none";
+        msg.className = "err"; msg.textContent = file.name + ": " + e.message;
+      }
+    });
+  }
+  function setZoom() {
+    const z = Number($("zoom").value);
+    cv.style.width = cv.width * z + "px"; $("zlabel").textContent = z + "x";
+  }
+  $("zoom").addEventListener("input", setZoom);
+  $("file").addEventListener("change", e => e.target.files[0] && show(e.target.files[0]));
+  const drop = $("drop");
+  ["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", e => e.dataTransfer.files[0] && show(e.dataTransfer.files[0]));
+  document.addEventListener("dragover", e => e.preventDefault());
+  document.addEventListener("drop", e => { e.preventDefault(); if (e.dataTransfer.files[0]) show(e.dataTransfer.files[0]); });
+}
+if (typeof module !== "undefined") module.exports = { parsePPM };
+</script>
+</body>
+</html>
