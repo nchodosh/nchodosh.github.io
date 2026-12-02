@@ -16,29 +16,26 @@ body { margin:0; padding:24px; background:var(--bg); color:var(--fg);
 main { max-width:900px; margin:0 auto; }
 h1 { font-size:1.4rem; margin:0 0 4px; }
 p.sub { color:var(--muted); margin:0 0 16px; }
-#drop { border:2px dashed var(--rule); border-radius:8px; padding:28px; text-align:center;
-  cursor:pointer; }
-#drop.over { border-color:var(--fg); }
+button { font:inherit; padding:8px 16px; cursor:pointer; }
 #msg { margin:12px 0; min-height:1.4em; }
 #msg.err { color:var(--err); }
 #controls { display:none; margin:8px 0; color:var(--muted); }
-canvas { display:block; border:1px solid var(--rule); image-rendering:pixelated; max-width:100%; }
+canvas { display:block; border:1px solid var(--rule); image-rendering:pixelated; }
+#wrap { overflow:auto; }
 </style>
 </head>
 <body>
 <main>
 <h1>PPM Viewer</h1>
-<p class="sub">Drop a <code>.ppm</code> file here. It is read in your browser and never uploaded.</p>
-<label id="drop">
-  Drag a file here, or click to choose one
-  <input id="file" type="file" accept=".ppm,.pnm" hidden>
-</label>
+<p class="sub">Choose a <code>.ppm</code> file to view it. It is read in your browser and never uploaded.</p>
+<button id="choose" type="button">Choose a .ppm file</button>
+<input id="file" type="file" accept=".ppm,.pnm" hidden>
 <div id="msg"></div>
 <div id="controls">
-  Zoom: <input id="zoom" type="range" min="1" max="8" value="1">
+  Zoom: <input id="zoom" type="range" min="1" max="100" value="1">
   <span id="zlabel">1x</span>
 </div>
-<canvas id="cv" width="1" height="1" hidden></canvas>
+<div id="wrap"><canvas id="cv" width="1" height="1" hidden></canvas></div>
 </main>
 <script>
 // Parse a P3 (text) or P6 (binary) PPM. Returns {width, height, data (RGBA)}.
@@ -97,6 +94,7 @@ if (typeof document !== "undefined") {
         cv.getContext("2d").putImageData(new ImageData(img.data, img.width, img.height), 0, 0);
         cv.hidden = false; $("controls").style.display = "block";
         msg.className = ""; msg.textContent = file.name + ": " + img.width + " x " + img.height;
+        $("zoom").value = Math.max(1, Math.min(100, Math.floor(400 / img.width)));
         setZoom();
       } catch (e) {
         cv.hidden = true; $("controls").style.display = "none";
@@ -109,13 +107,8 @@ if (typeof document !== "undefined") {
     cv.style.width = cv.width * z + "px"; $("zlabel").textContent = z + "x";
   }
   $("zoom").addEventListener("input", setZoom);
-  $("file").addEventListener("change", e => e.target.files[0] && show(e.target.files[0]));
-  const drop = $("drop");
-  ["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
-  ["dragleave", "drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
-  drop.addEventListener("drop", e => e.dataTransfer.files[0] && show(e.dataTransfer.files[0]));
-  document.addEventListener("dragover", e => e.preventDefault());
-  document.addEventListener("drop", e => { e.preventDefault(); if (e.dataTransfer.files[0]) show(e.dataTransfer.files[0]); });
+  $("file").addEventListener("change", e => { if (e.target.files[0]) show(e.target.files[0]); e.target.value = ""; });
+  $("choose").addEventListener("click", () => $("file").click());
 }
 if (typeof module !== "undefined") module.exports = { parsePPM };
 </script>
