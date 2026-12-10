@@ -13,7 +13,7 @@
 * { box-sizing: border-box; }
 body { margin:0; background:var(--bg); color:var(--fg);
   font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
-main { max-width:1100px; margin:0 auto; padding:16px; }
+main { max-width:1300px; margin:0 auto; padding:16px; }
 h1 { text-align:center; font-size:1.6rem; margin:.4em 0 .8em; }
 h2 { font-size:1.2rem; margin:1.2em 0 .3em; border-bottom:2px solid var(--rule); padding-bottom:.15em; }
 h3 { font-size:1rem; margin:.9em 0 .25em; }
@@ -27,6 +27,7 @@ table { width:100%; border-collapse:collapse; margin:.2em 0 .6em; }
 tr { break-inside:avoid; }
 td { vertical-align:top; padding:.22em .4em .22em 0; font-size:.92rem; }
 td:first-child { width:38%; padding-right:.7em; }
+td:first-child code { white-space:nowrap; }
 tr + tr td { border-top:1px solid var(--rule); }
 .prec tr.top td { border-top:2px solid var(--rule); }
 .prec tr:first-child td { border-top:none; }
@@ -159,14 +160,39 @@ td pre { background:var(--codebg); padding:.15em .3em; border-radius:3px; displa
 </div>
 </section>
 <section>
-<h2>Functions</h2>
-<div class="sub"><h3>Defining and returning</h3>
+<h2>Control flow</h2>
+<p>A <em>statement block</em> is a group of one or more statements. The level of indentation indicates which statements go in which block.</p>
+<div class="sub"><h3>Conditionals</h3>
+<table>
+<tr><td><pre>if cond1:
+    statement block
+elif cond2:
+    statement block
+else:
+    statement block</pre></td><td>evaluates the conditions (<code>cond1</code>, <code>cond2</code>, etc.) until reaching one which evaluates to <code>True</code>, and then runs the associated block. If none are <code>True</code>, runs the <code>else</code> block (if there is one). Any number of <code>elif</code>s is allowed; <code>elif</code> and <code>else</code> are optional</td></tr>
+</table></div>
+<div class="sub"><h3>Loops</h3>
+<table>
+<tr><td><pre>while cond:
+    statement block</pre></td><td>if <code>cond</code> is True, run the block. Then, check <code>cond</code> again, and if it's <code>True</code> run the block again. And so on; repeats until <code>cond</code> is False</td></tr>
+<tr><td><pre>for x in seq:
+    statement block</pre></td><td>runs the block once for each element of <code>seq</code> (a string, list, dictionary, or range), with <code>x</code> set to that element</td></tr>
+<tr><td><code>range(n)</code></td><td>the integers <code>0, 1, …, n-1</code></td></tr>
+<tr><td><code>range(a, b)</code></td><td>the integers from <code>a</code> up to, but not including, <code>b</code></td></tr>
+</table></div>
+<div class="sub"><h3>Function definitions</h3>
 <table>
 <tr><td><pre>def f(p1, p2):
-    statement block</pre></td><td>defines <code>f</code> with <em>parameters</em> <code>p1</code>, <code>p2</code>; the indented statement block is the body of the function: one or more indented statements, run when <code>f</code> is called</td></tr>
+    statement block</pre></td><td>defines <code>f</code> with <em>parameters</em> <code>p1</code>, <code>p2</code>; the block is the body of the function, run each time <code>f</code> is called</td></tr>
+</table></div>
+</section>
+<section>
+<h2>Functions</h2>
+<div class="sub"><h3>Returning</h3>
+<table>
 <tr><td><code>return x</code></td><td>immediately stop executing the function; the original function call evaluates to <code>x</code></td></tr>
 </table>
-<p>No <code>return</code> executed means the value is <code>None</code>.</p></div>
+<p>If the statement block ends without running a <code>return</code> statement, the default value of <code>None</code> is returned.</p></div>
 
 <div class="sub"><h3>Calling a function</h3>
 <table>
@@ -184,6 +210,31 @@ td pre { background:var(--codebg); padding:.15em .3em; border-radius:3px; displa
 <tr><td><code>power(3, 3)</code></td><td>replaces the default exp: 27</td></tr>
 </table>
 <p>Parameters with defaults must come after those without: <code>def f(a, b=5)</code> is legal, <code>def f(a=5, b)</code> is an error.</p></div>
+</section>
+<section>
+<h2>Errors</h2>
+<div class="sub"><h3>Raising</h3>
+<table>
+<tr><td><code>raise ValueError('msg')</code></td><td>raises an exception of type <code>ValueError</code> with message <code>'msg'</code>; any exception type works, including the general <code>Exception</code></td></tr>
+</table>
+<p>When an exception is raised, Python stops the current line. If it is inside a <code>try</code> with a matching <code>except</code>, that handler runs. Otherwise the current function stops and the exception is raised again where the function was called. That process repeats until a handler is found or the global scope is reached. In that case the program crashes and prints a traceback.</p></div>
+<div class="sub"><h3>Handling</h3>
+<pre class="block">try:
+    statement block
+except ValueError as err:
+    statement block
+except:
+    statement block
+finally:
+    statement block</pre>
+<table>
+<tr><td><code>try:</code></td><td>runs its block; if an exception is raised, the rest of the block is skipped and then the exception handlers are tried in turn.</td></tr>
+<tr><td><code>except ValueError:</code></td><td>runs if the exception is a <code>ValueError</code>. Clauses are checked in order; only the first match runs</td></tr>
+<tr><td><code>except ValueError as err:</code></td><td>same as the previous one, but now <code>err</code> holds the exception object; <code>str(err)</code> is its message</td></tr>
+<tr><td><code>except:</code></td><td>runs for any type of exception</td></tr>
+<tr><td><code>finally:</code></td><td>always runs last, whether the <code>try</code> block finished, an exception was caught, or an exception was not caught (it continues being raised afterward)</td></tr>
+</table>
+<p>A <code>try</code> needs at least one <code>except</code> or a <code>finally</code>. After a handler and the <code>finally</code> block run, the program continues after the whole statement.</p></div>
 </section>
 </div>
 </main>
